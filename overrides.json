@@ -1,0 +1,6 @@
+{
+  "_comment": "Optional overrides applied on top of LootJunkieAzza/projects/2 without editing the maintainer's board. Keep minimal; prefer fixing Waits on directly on the board.",
+  "add_edges": [],
+  "remove_edges": [],
+  "ignore_refs_on": {}
+}

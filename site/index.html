@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NVForever Graphics Roadmap</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>NVForever <span>Graphics Roadmap</span></h1>
+      <span id="syncPill" class="sync-pill">Loading…</span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button class="tab active" data-view="overview" role="tab">Overview <span class="cnt" id="cntOverview">—</span></button>
+      <button class="tab" data-view="graph" role="tab">Dependency Map <span class="cnt" id="cntGraph">—</span></button>
+      <button class="tab" data-view="waiting" role="tab">Bottlenecks &amp; Review <span class="cnt" id="cntWaiting">—</span></button>
+      <button class="tab" data-view="triage" role="tab">Needs Triage <span class="cnt" id="cntTriage">—</span></button>
+      <button class="tab" data-view="backlog" role="tab">All Items <span class="cnt" id="cntBacklog">—</span></button>
+    </nav>
+
+    <div class="top-actions">
+      <a class="ghost-btn" href="data/agent-summary.md" target="_blank" rel="noopener" title="Compact Markdown digest for AI agents">Agent Digest ↗</a>
+      <a id="boardLink" class="ghost-btn" href="https://github.com/users/LootJunkieAzza/projects/2" target="_blank" rel="noopener">Board ↗</a>
+      <a class="ghost-btn" href="https://github.com/LootJunkieAzza/NVForever/issues/6214" target="_blank" rel="noopener">#6214 Plan ↗</a>
+      <button id="themeToggle" class="ghost-btn" type="button" title="Toggle light/dark theme">Light mode</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- VIEW 1: OVERVIEW -->
+    <section id="view-overview" class="view-pane">
+      <div id="kpiRow" class="kpi-row"></div>
+      <div id="bottleneckStrip" class="bottleneck-strip"></div>
+
+      <div class="toolbar">
+        <div class="seg" id="ovGroupSeg">
+          <button class="active" data-group="area">Group by Area</button>
+          <button data-group="status">Group by Status</button>
+        </div>
+        <select id="ovArea" class="select" aria-label="Filter area"></select>
+        <select id="ovStatus" class="select" aria-label="Filter status">
+          <option value="">All statuses</option>
+          <option value="In review">In review</option>
+          <option value="In progress">In progress</option>
+          <option value="Ready">Ready</option>
+          <option value="Idea">Idea</option>
+          <option value="Done">Done</option>
+        </select>
+        <input id="ovSearch" class="input search" type="search" placeholder="Search title, #num, waits on…">
+        <label class="check"><input id="ovHideDone" type="checkbox" checked> Hide Done</label>
+        <label class="check"><input id="ovOnlyUnblocked" type="checkbox"> Unblocked only</label>
+        <label class="check"><input id="ovOnlyBlocked" type="checkbox"> Blocked only</label>
+      </div>
+
+      <div id="overviewContent"></div>
+    </section>
+
+    <!-- VIEW 2: DEPENDENCY MAP -->
+    <section id="view-graph" class="view-pane graph-pane hidden">
+      <div class="toolbar">
+        <div class="seg" id="grScopeSeg">
+          <button class="active" data-scope="roadmap">Roadmap (Now/Next/Later)</button>
+          <button data-scope="now">Now only</button>
+          <button data-scope="all">Include Backlog</button>
+        </div>
+        <select id="grArea" class="select" aria-label="Filter area"></select>
+        <input id="grSearch" class="input search" type="search" placeholder="Jump to #num or keyword…">
+        <label class="check"><input id="grConnected" type="checkbox" checked> Connected only</label>
+        <label class="check"><input id="grHideDone" type="checkbox"> Hide Done</label>
+        <label class="check"><input id="grSimplify" type="checkbox" checked> Simplify indirect arrows</label>
+        <div class="seg" id="grDirSeg">
+          <button class="active" data-dir="RIGHT">Left → Right</button>
+          <button data-dir="DOWN">Top ↓ Bottom</button>
+        </div>
+      </div>
+
+      <div id="graphStage" class="graph-stage">
+        <svg id="graphSvg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow-default" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0.5 L9,4 L0,7.5 z" fill="var(--edge)"></path>
+            </marker>
+            <marker id="arrow-up" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0.5 L9,4 L0,7.5 z" fill="var(--edge-up)"></path>
+            </marker>
+            <marker id="arrow-down" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0.5 L9,4 L0,7.5 z" fill="var(--edge-down)"></path>
+            </marker>
+          </defs>
+          <g id="graphViewport"></g>
+        </svg>
+
+        <div id="graphStatus" class="graph-status-bar">Click any node to trace upstream blockers &amp; downstream unlocks</div>
+
+        <div class="graph-hud">
+          <div class="zoom-controls">
+            <button id="zoomIn" type="button" title="Zoom in">+</button>
+            <button id="zoomOut" type="button" title="Zoom out">−</button>
+            <button id="zoomFit" type="button" title="Fit graph to view">Fit</button>
+            <button id="clearFocus" type="button" title="Clear highlight">Reset</button>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><span class="dot" style="background:var(--st-review)"></span>In review</span>
+            <span class="legend-item"><span class="dot" style="background:var(--st-progress)"></span>In progress</span>
+            <span class="legend-item"><span class="dot" style="background:var(--st-ready)"></span>Ready</span>
+            <span class="legend-item"><span class="dot" style="background:var(--st-idea)"></span>Idea</span>
+            <span class="legend-item"><span class="dot" style="background:var(--st-done)"></span>Done</span>
+            <span class="legend-item"><span class="dot" style="background:var(--st-external)"></span>External</span>
+            <span class="legend-item" style="color:var(--edge-up)">← blocks selected</span>
+            <span class="legend-item" style="color:var(--edge-down)">→ unblocked by selected</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: BOTTLENECKS & REVIEW -->
+    <section id="view-waiting" class="view-pane hidden">
+      <div id="waitingContent"></div>
+    </section>
+
+    <!-- VIEW 4: NEEDS TRIAGE -->
+    <section id="view-triage" class="view-pane hidden">
+      <div class="toolbar">
+        <div class="seg" id="trTypeSeg">
+          <button class="active" data-type="all">All</button>
+          <button data-type="PullRequest">PRs only</button>
+          <button data-type="Issue">Issues only</button>
+          <button data-type="overlap">File overlaps</button>
+        </div>
+        <select id="trArea" class="select" aria-label="Filter suggested area"></select>
+        <input id="trSearch" class="input search" type="search" placeholder="Search incoming issues & PRs…">
+        <label class="check"><input id="trHighOnly" type="checkbox"> High confidence only</label>
+        <a class="ghost-btn" style="margin-left:auto" href="data/agent-summary.md" target="_blank" rel="noopener">Open agent-summary.md ↗</a>
+      </div>
+      <div id="triageContent"></div>
+    </section>
+
+    <!-- VIEW 5: ALL ITEMS / BACKLOG -->
+    <section id="view-backlog" class="view-pane hidden">
+      <div class="toolbar">
+        <select id="blHorizon" class="select">
+          <option value="">All horizons</option>
+          <option value="Now">Now</option>
+          <option value="Next">Next</option>
+          <option value="Later">Later</option>
+          <option value="Not on it">Not on it (Backlog)</option>
+        </select>
+        <select id="blArea" class="select"></select>
+        <select id="blStatus" class="select">
+          <option value="">All statuses</option>
+          <option value="In review">In review</option>
+          <option value="In progress">In progress</option>
+          <option value="Ready">Ready</option>
+          <option value="Idea">Idea</option>
+          <option value="Done">Done</option>
+        </select>
+        <input id="blSearch" class="input search" type="search" placeholder="Search all 176+ items…">
+        <label class="check"><input id="blHideDone" type="checkbox" checked> Hide Done</label>
+        <label class="check"><input id="blStaleOnly" type="checkbox"> Stale on board only</label>
+        <label class="check"><input id="blReadyUnblocked" type="checkbox"> Ready &amp; unblocked</label>
+      </div>
+      <div class="panel">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:78px">#</th>
+              <th style="width:92px">Horizon</th>
+              <th style="width:110px">Status</th>
+              <th>Title &amp; Waits on</th>
+              <th style="width:185px">Area</th>
+              <th style="width:140px">PRs / Links</th>
+            </tr>
+          </thead>
+          <tbody id="backlogBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- INSPECTOR DRAWER -->
+    <aside id="drawer" class="drawer closed" aria-label="Item details">
+      <div class="drawer-head">
+        <div>
+          <div id="drawerNum" class="d-num"></div>
+          <h3 id="drawerTitle"></h3>
+        </div>
+        <button id="drawerClose" class="drawer-close" type="button" title="Close inspector">✕</button>
+      </div>
+      <div id="drawerBody" class="drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- Optional ELK.js for crisp layered DAG routing; falls back cleanly to built-in layout if offline -->
+  <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js" defer></script>
+  <!-- Pre-bundled fallback so file:// double-click works without a local web server -->
+  <script src="data/board.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

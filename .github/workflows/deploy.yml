@@ -1,0 +1,55 @@
+name: Sync & Deploy Graphics Roadmap
+
+on:
+  schedule:
+    # Refresh every 30 minutes from LootJunkieAzza/projects/2
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch live board data
+        env:
+          PROJECT_READ_TOKEN: ${{ secrets.PROJECT_READ_TOKEN }}
+        run: |
+          if [ -n "$PROJECT_READ_TOKEN" ]; then
+            python scripts/fetch_board.py
+          else
+            echo "::warning::PROJECT_READ_TOKEN secret is not set; deploying committed snapshot. Add a read-only classic PAT with read:project scope as PROJECT_READ_TOKEN to enable automatic 30-minute refreshes."
+          fi
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
